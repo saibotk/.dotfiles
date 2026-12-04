@@ -54,3 +54,16 @@ exclude-newer = "7d"
 EOF
   echo "Created $HOME/.config/uv/uv.toml"
 fi
+
+# pip
+if [[ -e "$HOME/.config/pip/pip.conf" ]]; then
+  warn_exists "$HOME/.config/pip/pip.conf"
+else
+  mkdir -p "$HOME/.config/pip"
+
+  cat > "$HOME/.config/pip/pip.conf" <<'EOF'
+[global]
+uploaded-prior-to = P7D
+EOF
+  echo "Created $HOME/.config/pip/pip.conf"
+fi
