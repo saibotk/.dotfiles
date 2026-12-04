@@ -174,7 +174,6 @@ cask 'tailscale'
 cask 'spotify'
 cask 'element'
 cask 'discord'
-cask 'obs'
 cask 'obsidian'
 cask 'prismlauncher' # Minecraft
 
