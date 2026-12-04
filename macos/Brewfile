@@ -110,7 +110,7 @@ cask 'arq' # Backup solution
 cask 'docker-desktop'
 cask 'ungoogled-chromium'
 cask 'firefox'
-cask 'tunnelblick' # OpenVPN Application to access the company VPN
+cask 'tailscale' # Application to access the company VPN network
 cask 'linear'
 cask 'ollama-app'
 cask 'rapidapi' # API Client (formerly called paw)
@@ -169,7 +169,6 @@ mas 'Xcode', id: 497799835
 # Personal
 brew 'pass' # GPG-based PW manager
 brew 'gopass'
-cask 'tailscale'
 
 cask 'spotify'
 cask 'element'
