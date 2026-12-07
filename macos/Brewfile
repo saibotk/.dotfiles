@@ -59,27 +59,27 @@ brew 'gifsicle'
 # PHP versions + Extensions
 brew 'php@8.6'
 brew 'shivammathur/extensions/xdebug@8.6'
-brew 'shivammathur/extensions/redis@8.6'
+brew 'shivammathur/extensions/phpredis@8.6'
 brew 'shivammathur/extensions/imagick@8.6'
 
 brew 'php@8.5'
 brew 'shivammathur/extensions/xdebug@8.5'
-brew 'shivammathur/extensions/redis@8.5'
+brew 'shivammathur/extensions/phpredis@8.5'
 brew 'shivammathur/extensions/imagick@8.5'
 
 brew 'php@8.4'
 brew 'shivammathur/extensions/xdebug@8.4'
-brew 'shivammathur/extensions/redis@8.4'
+brew 'shivammathur/extensions/phpredis@8.4'
 brew 'shivammathur/extensions/imagick@8.4'
 
 brew 'php@8.3'
 brew 'shivammathur/extensions/xdebug@8.3'
-brew 'shivammathur/extensions/redis@8.3'
+brew 'shivammathur/extensions/phpredis@8.3'
 brew 'shivammathur/extensions/imagick@8.3'
 
 brew 'php@8.2'
 brew 'shivammathur/extensions/xdebug@8.2'
-brew 'shivammathur/extensions/redis@8.2'
+brew 'shivammathur/extensions/phpredis@8.2'
 brew 'shivammathur/extensions/imagick@8.2'
 
 # Legacy projects
