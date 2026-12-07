@@ -21,7 +21,7 @@ fi
 # To prevent issues when PHP is updated and the extensions throw warnings, we disable error reporting for warnings.
 # Otherwise, the output may contain warning messages and we want to get the path as the only output.
 if [[ $1 == *"--site="* ]]; then
-    SITE=${2#*=}
+    SITE=${1#*=}
     if ! PHP_BIN=$($PHP -d error_reporting=1 "$VALET_DIR/cli/valet.php" which-php $SITE 2>/dev/null); then
         PHP_BIN=$PHP
     fi
