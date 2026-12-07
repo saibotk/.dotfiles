@@ -142,7 +142,7 @@ cask 'figma'
 cask 'visual-studio-code'
 cask 'jetbrains-toolbox'
 cask 'phpstorm'
-cask 'intellij-idea-ce'
+cask 'intellij-idea' # Unified edition, the free Community Edition was discontinued
 cask 'android-studio'
 cask 'android-platform-tools'
 
