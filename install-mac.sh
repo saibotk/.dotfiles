@@ -50,7 +50,8 @@ return [
 EOF
 
 # Install Laravel Valet
-VALET_BIN="$HOME/.composer/vendor/bin/valet"
+COMPOSER_BIN_DIR="$(composer global config bin-dir --absolute)"
+VALET_BIN="$COMPOSER_BIN_DIR/valet"
 $VALET_BIN install
 
 # Set Valet TLD to .localhost for secure context even in HTTP
