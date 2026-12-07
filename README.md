@@ -7,7 +7,7 @@ The collection of my precious dotfiles.
 To install run this command:
 
 ```
-git clone https://github.com/saibotk/.dotfiles ~/.dotfiles; cd ~/.dotfiles; ./install
+git clone https://github.com/saibotk/.dotfiles ~/.dotfiles; cd ~/.dotfiles; ./install.sh
 ```
 
 This should install all dependencies and create symlinks to all needed files.
