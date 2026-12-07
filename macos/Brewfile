@@ -163,7 +163,7 @@ cask 'font-reenie-beanie'
 # Mac App Store
 mas 'Keynote', id: 361285480
 mas 'Numbers', id: 361304891
-mas 'Microsoft Remote Desktop', id: 1295203466
+mas 'Windows App', id: 1295203466 # Formerly Microsoft Remote Desktop
 mas 'Xcode', id: 497799835
 
 # Personal
