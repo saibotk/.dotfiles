@@ -28,19 +28,54 @@ create_policy() {
 
 # For flat key=value / key: value files. Usage: ensure_setting <file> <key> <line to append if the key is missing>
 ensure_setting() {
-  if ! grep -Eq "^[[:space:]]*$2[[:space:]]*[=:]" "$1"; then
+  # (the key may be quoted in YAML. There only a key at the top level counts: the same key further in,
+  # e.g. below globalPackagesConfig, is a different setting)
+  local indent='[[:space:]]*'
+  if [[ "$1" == *.yaml ]]; then
+    indent=''
+    # A YAML whose top level is indented is valid, but our unindented line would break it
+    if grep -Ev '^[[:space:]]*(#|$)' "$1" | head -n 1 | grep -Eq '^[[:space:]]+[^[:space:]{]'; then
+      grep -Eq "^[[:space:]]+[\"']?$2[\"']?[[:space:]]*:" "$1" || warn_policy "$1 is indented at its top level, check that it has: $3"
+      return
+    fi
+  fi
+  if ! grep -Eq "^$indent[\"']?$2[\"']?[[:space:]]*[=:]" "$1"; then
+    # YAML written as { ... } cannot take another line
+    if [[ "$1" == *.yaml ]] && grep -Eq '^[[:space:]]*\{' "$1"; then
+      warn_policy "$1 is written in one { ... } block, add yourself: $3"
+      return
+    fi
+    # After a document end (...) or in a second document (---) our line would not belong to the config
+    if [[ "$1" == *.yaml ]] && { grep -Eq '^\.\.\.([[:space:]]|$)' "$1" || tail -n +2 "$1" | grep -Eq '^---([[:space:]]|$)'; }; then
+      warn_policy "$1 has YAML document markers, add yourself: $3"
+      return
+    fi
     # (a last line without a newline would swallow ours)
-    [[ -z "$(tail -c 1 "$1")" ]] || echo >> "$1"
-    printf '%s\n' "$3" >> "$1"
-    echo "Added $2 to $1"
+    if { [[ -z "$(tail -c 1 "$1")" ]] || echo >> "$1"; } 2>/dev/null && printf '%s\n' "$3" >> "$1"; then
+      echo "Added $2 to $1"
+    else
+      warn_policy "Could not write $1, add yourself: $3"
+      POLICY_FAILED=1
+    fi
   fi
 }
 
-# For files with sections. Usage: require_setting <file> <setting>
+# For files with sections. Usage: require_setting <file> <setting> [section]
+# With a section the setting must be in that one: the same setting in another section does something else.
 require_setting() {
   # (an assignment, not a comment that mentions it)
-  grep -Eq "^[[:space:]]*\"?$2\"?[[:space:]]*=" "$1" \
-    || warn_policy "$1 exists without $2. Set the required release age policy manually."
+  if [[ -n "${3:-}" ]]; then
+    # ("top": before the first [section])
+    awk -v section="[$3]" -v key="$2" '
+      BEGIN { current = "[top]" }
+      /^[[:space:]]*\[/ { gsub(/[[:space:]]/, ""); current = $0; next }
+      current == section && $0 ~ "^[[:space:]]*[\"\047]?" key "[\"\047]?[[:space:]]*=" { found = 1 }
+      END { exit !found }' "$1" \
+      || warn_policy "$1 exists without $2 $([[ "$3" == top ]] && echo "at the top level (before the first [section])" || echo "in [$3]"). Set the required release age policy manually."
+  else
+    grep -Eq "^[[:space:]]*\"?$2\"?[[:space:]]*=" "$1" \
+      || warn_policy "$1 exists without $2. Set the required release age policy manually."
+  fi
 }
 
 echo "Installing package manager release age policies..."
@@ -64,6 +99,10 @@ fi
 if [[ -n "${XDG_CONFIG_HOME:-}" && "$XDG_CONFIG_HOME" != "$HOME/.config" ]]; then
   pnpm_configs+=("$XDG_CONFIG_HOME/pnpm/config.yaml")
 fi
+# (PNPM_CONFIG_HOME: pnpm reads config.yaml straight from that folder)
+if [[ -n "${PNPM_CONFIG_HOME:-}" ]]; then
+  pnpm_configs+=("$PNPM_CONFIG_HOME/config.yaml")
+fi
 for pnpm_config in "${pnpm_configs[@]}"; do
   create_policy "$pnpm_config" "minimum-release-age: 10080
 minimumReleaseAge: 10080" || {
@@ -73,9 +112,15 @@ minimumReleaseAge: 10080" || {
 done
 
 # Bun
-bunfig="$HOME/.bunfig.toml"
-create_policy "$bunfig" "[install]
-minimumReleaseAge = 604800" || require_setting "$bunfig" "minimumReleaseAge"
+# (with XDG_CONFIG_HOME set Bun reads the file from there instead)
+bunfigs=("$HOME/.bunfig.toml")
+if [[ "${XDG_CONFIG_HOME:-}" == /* ]]; then
+  bunfigs+=("$XDG_CONFIG_HOME/.bunfig.toml")
+fi
+for bunfig in "${bunfigs[@]}"; do
+  create_policy "$bunfig" "[install]
+minimumReleaseAge = 604800" || require_setting "$bunfig" "minimumReleaseAge" "install"
+done
 
 # uv: the setting at the top is for uv add / sync / lock / tool, the one in [pip] only for `uv pip`
 uv_config="${XDG_CONFIG_HOME:-$HOME/.config}/uv/uv.toml"
@@ -84,25 +129,42 @@ create_policy "$uv_config" "exclude-newer = \"7d\"
 [pip]
 exclude-newer = \"7d\"" || {
   # Top level = before the first [section]. Older versions of this script only wrote [pip].
-  if ! awk '/^[[:space:]]*\[/ { exit } /^[[:space:]]*"?exclude-newer"?[[:space:]]*=/ { found = 1 } END { exit !found }' "$uv_config"; then
+  if ! awk '/^[[:space:]]*\[/ { exit } /^[[:space:]]*["\047]?exclude-newer["\047]?[[:space:]]*=/ { found = 1 } END { exit !found }' "$uv_config"; then
     uv_config_tmp=$(mktemp)
     { printf 'exclude-newer = "7d"\n\n'; cat "$uv_config"; } > "$uv_config_tmp"
-    cat "$uv_config_tmp" > "$uv_config"
-    rm -f "$uv_config_tmp"
-    echo "Added exclude-newer (top level) to $uv_config"
+    if cat "$uv_config_tmp" > "$uv_config"; then
+      echo "Added exclude-newer (top level) to $uv_config"
+      rm -f "$uv_config_tmp"
+    else
+      # (a write that fails halfway leaves the file cut off: the complete new content stays in the copy)
+      warn_policy "Could not write $uv_config, its new content is in $uv_config_tmp"
+      POLICY_FAILED=1
+    fi
   fi
-  require_setting "$uv_config" "exclude-newer"
+  require_setting "$uv_config" "exclude-newer" "top"
 }
+# (UV_CONFIG_FILE: uv then reads only that file. It is yours, so it is only checked.)
+if [[ -n "${UV_CONFIG_FILE:-}" && -f "$UV_CONFIG_FILE" && "$UV_CONFIG_FILE" != "$uv_config" ]]; then
+  require_setting "$UV_CONFIG_FILE" "exclude-newer" "top"
+fi
 
 # pip reads ~/Library/Application Support/pip if that folder exists, otherwise ~/.config/pip
 pip_configs=("$HOME/.config/pip/pip.conf")
 if [[ -d "$HOME/Library/Application Support/pip" ]]; then
   pip_configs+=("$HOME/Library/Application Support/pip/pip.conf")
 fi
+# (newer pip versions: $XDG_DATA_HOME/pip, if it is set and that folder exists)
+if [[ -n "${XDG_DATA_HOME:-}" && -d "$XDG_DATA_HOME/pip" ]]; then
+  pip_configs+=("$XDG_DATA_HOME/pip/pip.conf")
+fi
 for pip_config in "${pip_configs[@]}"; do
   create_policy "$pip_config" "[global]
-uploaded-prior-to = P7D" || require_setting "$pip_config" "uploaded-prior-to"
+uploaded-prior-to = P7D" || require_setting "$pip_config" "uploaded-prior-to" "global"
 done
+# (PIP_CONFIG_FILE: pip then reads that file last and it wins. It is yours, so it is only checked.)
+if [[ -n "${PIP_CONFIG_FILE:-}" && -f "$PIP_CONFIG_FILE" ]]; then
+  require_setting "$PIP_CONFIG_FILE" "uploaded-prior-to" "global"
+fi
 
 # (return: also works when the script is sourced)
 return "$POLICY_FAILED" 2>/dev/null || exit "$POLICY_FAILED"
