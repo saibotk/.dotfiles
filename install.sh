@@ -16,8 +16,9 @@ fi
 rm -rf $HOME/.zshrc
 ln -s $DOTFILES/zsh/.zshrc $HOME/.zshrc
 
-# Install package manager release age policies
-source "$DOTFILES/install-policies.sh"
+# Install package manager release age policies (a bash script, run on its own so its strict mode
+# and a failure stay out of this script)
+bash "$DOTFILES/install-policies.sh" || echo "Could not install all release age policies (see above)."
 
 # Relink other software configs
 

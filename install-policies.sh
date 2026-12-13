@@ -13,11 +13,17 @@ warn_policy() {
 }
 
 # Usage: create_policy <file> <content>. Returns 1 if the file already exists.
+# A file that cannot be written is reported and makes the script fail at its end (the callers use
+# `create_policy ... || ...`, where bash ignores `set -e` inside the function).
+POLICY_FAILED=0
 create_policy() {
   [[ ! -e "$1" ]] || return 1
-  mkdir -p "$(dirname "$1")"
-  printf '%s\n' "$2" > "$1"
-  echo "Created $1"
+  if mkdir -p "$(dirname "$1")" && printf '%s\n' "$2" > "$1"; then
+    echo "Created $1"
+  else
+    warn_policy "Could not write $1"
+    POLICY_FAILED=1
+  fi
 }
 
 # For flat key=value / key: value files. Usage: ensure_setting <file> <key> <line to append if the key is missing>
@@ -97,3 +103,6 @@ for pip_config in "${pip_configs[@]}"; do
   create_policy "$pip_config" "[global]
 uploaded-prior-to = P7D" || require_setting "$pip_config" "uploaded-prior-to"
 done
+
+# (return: also works when the script is sourced)
+return "$POLICY_FAILED" 2>/dev/null || exit "$POLICY_FAILED"
