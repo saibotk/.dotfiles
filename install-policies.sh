@@ -32,7 +32,9 @@ ensure_setting() {
 
 # For files with sections. Usage: require_setting <file> <setting>
 require_setting() {
-  grep -q "$2" "$1" || warn_policy "$1 exists without $2. Set the required release age policy manually."
+  # (an assignment, not a comment that mentions it)
+  grep -Eq "^[[:space:]]*\"?$2\"?[[:space:]]*=" "$1" \
+    || warn_policy "$1 exists without $2. Set the required release age policy manually."
 }
 
 echo "Installing package manager release age policies..."
@@ -70,13 +72,13 @@ create_policy "$bunfig" "[install]
 minimumReleaseAge = 604800" || require_setting "$bunfig" "minimumReleaseAge"
 
 # uv: the setting at the top is for uv add / sync / lock / tool, the one in [pip] only for `uv pip`
-uv_config="$HOME/.config/uv/uv.toml"
+uv_config="${XDG_CONFIG_HOME:-$HOME/.config}/uv/uv.toml"
 create_policy "$uv_config" "exclude-newer = \"7d\"
 
 [pip]
 exclude-newer = \"7d\"" || {
   # Top level = before the first [section]. Older versions of this script only wrote [pip].
-  if ! awk '/^[[:space:]]*\[/ { exit } /^[[:space:]]*exclude-newer[[:space:]]*=/ { found = 1 } END { exit !found }' "$uv_config"; then
+  if ! awk '/^[[:space:]]*\[/ { exit } /^[[:space:]]*"?exclude-newer"?[[:space:]]*=/ { found = 1 } END { exit !found }' "$uv_config"; then
     uv_config_tmp=$(mktemp)
     { printf 'exclude-newer = "7d"\n\n'; cat "$uv_config"; } > "$uv_config_tmp"
     cat "$uv_config_tmp" > "$uv_config"
@@ -86,7 +88,12 @@ exclude-newer = \"7d\"" || {
   require_setting "$uv_config" "exclude-newer"
 }
 
-# pip
-pip_config="$HOME/.config/pip/pip.conf"
-create_policy "$pip_config" "[global]
+# pip reads ~/Library/Application Support/pip if that folder exists, otherwise ~/.config/pip
+pip_configs=("$HOME/.config/pip/pip.conf")
+if [[ -d "$HOME/Library/Application Support/pip" ]]; then
+  pip_configs+=("$HOME/Library/Application Support/pip/pip.conf")
+fi
+for pip_config in "${pip_configs[@]}"; do
+  create_policy "$pip_config" "[global]
 uploaded-prior-to = P7D" || require_setting "$pip_config" "uploaded-prior-to"
+done
