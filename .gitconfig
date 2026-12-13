@@ -3,6 +3,7 @@
         name = saibotk
         signingKey = D6D71F8629D98610A9EED6917688BE2AC0E0113D
 [gpg]
+        format = openpgp
         program = gpg
 [commit]
         gpgSign = true

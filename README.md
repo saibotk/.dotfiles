@@ -12,6 +12,12 @@ git clone https://github.com/saibotk/.dotfiles ~/.dotfiles; cd ~/.dotfiles; ./in
 
 This should install all dependencies and create symlinks to all needed files.
 
+## Work Mac
+
+On my work Mac the team's dotfiles set up the Mac (packages, settings, Homebrew paths via `~/.zprofile`).
+This repo is cloned to `~/.dotfiles-personal` and its `install.sh` runs after theirs (also on every update),
+so my `.zshrc`, git and ghostty config and nvim replace theirs. My Mac apps are in their `local/Brewfile`.
+
 ## Customization
 
 It is possible to load your own commands you want to execute in the `.zshrc`. To add commands you want to execute on shell startup, just add a `localcommands` file with your commands in `~/.dotfiles/zsh/`.

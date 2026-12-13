@@ -1,5 +1,5 @@
-# Path to your dotfiles.
-export DOTFILES=$HOME/.dotfiles
+# Path to this repo, wherever it is cloned (~/.zshrc links here, :A resolves the link)
+export DOTFILES=${${(%):-%x}:A:h:h}
 
 # Disable telemetry e.g. in GitHub CLI etc.
 export DO_NOT_TRACK=true
@@ -84,11 +84,6 @@ bindkey '^[[B' history-substring-search-down
 bindkey '^[[1;5C' forward-word
 # [Ctrl-LeftArrow] - move backward one word
 bindkey '^[[1;5D' backward-word
-
-# Load macos specific configs
-if [[ $OSTYPE == 'darwin'* ]]; then
-  source $DOTFILES/macos/path.zsh
-fi
 
 # Load extra files
 source $DOTFILES/zsh/path.zsh

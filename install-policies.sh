@@ -1,69 +1,39 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-warn_exists() {
-  printf '🚨 WARNING => %s already exists. Set the required release age policy manually.\n' "$1" >&2
+# Minimum release age for package managers: new releases are only installed after a few days,
+# so compromised versions are usually found and removed before they reach us.
+# Safe to run multiple times: only warns if a config exists without the setting.
+
+# Usage: install_policy <file> <setting that must be in it> <content of a new file>
+install_policy() {
+  if [[ ! -e "$1" ]]; then
+    mkdir -p "$(dirname "$1")"
+    printf '%s\n' "$3" > "$1"
+    echo "Created $1"
+  elif ! grep -q "$2" "$1"; then
+    printf '🚨 WARNING => %s exists without %s. Set the required release age policy manually.\n' "$1" "$2" >&2
+  fi
 }
 
 echo "Installing package manager release age policies..."
 
 # npm-compatible package managers
-if [[ -e "$HOME/.npmrc" ]]; then
-  warn_exists "$HOME/.npmrc"
-else
-  cat > "$HOME/.npmrc" <<'EOF'
-min-release-age=7
+install_policy "$HOME/.npmrc" "minimum-release-age" "min-release-age=7
 minimum-release-age=10080
-save-exact=true
-EOF
-  echo "Created $HOME/.npmrc"
-fi
+save-exact=true"
 
-# PNPM global config
-if [[ -e "$HOME/.config/pnpm/config.yaml" ]]; then
-  warn_exists "$HOME/.config/pnpm/config.yaml"
-else
-  mkdir -p "$HOME/.config/pnpm"
-
-  cat > "$HOME/.config/pnpm/config.yaml" <<'EOF'
-minimum-release-age: 10080
-EOF
-  echo "Created $HOME/.config/pnpm/config.yaml"
-fi
+# pnpm global config
+install_policy "$HOME/.config/pnpm/config.yaml" "minimum-release-age" "minimum-release-age: 10080"
 
 # Bun
-if [[ -e "$HOME/.bunfig.toml" ]]; then
-  warn_exists "$HOME/.bunfig.toml"
-else
-  cat > "$HOME/.bunfig.toml" <<'EOF'
-[install]
-minimumReleaseAge = 604800
-EOF
-  echo "Created $HOME/.bunfig.toml"
-fi
+install_policy "$HOME/.bunfig.toml" "minimumReleaseAge" "[install]
+minimumReleaseAge = 604800"
 
 # uv
-if [[ -e "$HOME/.config/uv/uv.toml" ]]; then
-  warn_exists "$HOME/.config/uv/uv.toml"
-else
-  mkdir -p "$HOME/.config/uv"
-
-  cat > "$HOME/.config/uv/uv.toml" <<'EOF'
-[pip]
-exclude-newer = "7d"
-EOF
-  echo "Created $HOME/.config/uv/uv.toml"
-fi
+install_policy "$HOME/.config/uv/uv.toml" "exclude-newer" "[pip]
+exclude-newer = \"7d\""
 
 # pip
-if [[ -e "$HOME/.config/pip/pip.conf" ]]; then
-  warn_exists "$HOME/.config/pip/pip.conf"
-else
-  mkdir -p "$HOME/.config/pip"
-
-  cat > "$HOME/.config/pip/pip.conf" <<'EOF'
-[global]
-uploaded-prior-to = P7D
-EOF
-  echo "Created $HOME/.config/pip/pip.conf"
-fi
+install_policy "$HOME/.config/pip/pip.conf" "uploaded-prior-to" "[global]
+uploaded-prior-to = P7D"

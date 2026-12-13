@@ -1,7 +1,8 @@
 #!/bin/sh
 
-# Path to your dotfiles.
-export DOTFILES=$HOME/.dotfiles
+# Path to this repo, wherever it is cloned (e.g. ~/.dotfiles-personal on my work Mac)
+DOTFILES=$(cd "$(dirname "$0")" && pwd)
+export DOTFILES
 
 echo "Setting up your system..."
 echo "Your dotfiles path: $DOTFILES"
@@ -43,6 +44,8 @@ mkdir -p $HOME/.config
 ln -s $DOTFILES/ghostty $HOME/.config/ghostty
 
 # Install NVIM plugins:
-nvim --headless "+Lazy! restore" +qa
+if command -v nvim >/dev/null 2>&1; then
+  nvim --headless "+Lazy! restore" +qa
+fi
 
 echo "Done! All set up, ready to be used!"

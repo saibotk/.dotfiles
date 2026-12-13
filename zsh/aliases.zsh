@@ -1,13 +1,5 @@
 # Shortcuts
 
-# MacOS specifics
-if [[ $OSTYPE == 'darwin'* ]]; then
-    alias clip="pbcopy"
-    alias copyssh="pbcopy < $HOME/.ssh/id_ed25519.pub"
-    alias reloaddns="dscacheutil -flushcache && sudo killall -HUP mDNSResponder"
-    alias sup="$DOTFILES/macos/bin/pkg-update"
-fi
-
 # Linux specifics
 if [[ $OSTYPE == 'linux'* ]]; then
     alias clip="xclip -sel clip"
