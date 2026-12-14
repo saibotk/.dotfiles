@@ -166,5 +166,56 @@ if [[ -n "${PIP_CONFIG_FILE:-}" && -f "$PIP_CONFIG_FILE" ]]; then
   require_setting "$PIP_CONFIG_FILE" "uploaded-prior-to" "global"
 fi
 
+# Editors: automatic updates of extensions wait 7 days too (Pareto Security: "Editor extensions delay new
+# releases", at least 48 hours). Only for the editors that are there. Their settings.json may have comments,
+# so the setting is added as text at the start of the object and nothing else in the file changes.
+# Usage: ensure_editor_setting <settings.json> <key> <hours>
+ensure_editor_setting() {
+  local result=0
+  if [[ ! -e "$1" ]]; then
+    create_policy "$1" "{
+    \"$2\": $3
+}" || true
+    return
+  fi
+  perl -e '
+    my ($file, $key, $value) = @ARGV;
+    open(my $in, "<", $file) or exit 2;
+    my $text = do { local $/; <$in> };
+    close($in);
+    # Set already (not in a // comment), or automatic updates are off altogether
+    exit 0 if $text =~ /^(?!\s*\/\/).*"\Q$key\E"\s*:/m;
+    exit 0 if $text =~ /^(?!\s*\/\/).*"extensions\.autoUpdate"\s*:\s*false/m;
+    my $line = "    \"$key\": $value";
+    if ($text =~ /^\s*(\{\s*\})?\s*$/) { $text = "{\n$line\n}\n" }
+    elsif ($text !~ s/^(\s*)\{/$1\{\n$line,/m) { exit 3 }
+    open(my $out, ">", $file) or exit 2;
+    print $out $text;
+    close($out) or exit 2;
+    exit 10;
+  ' "$1" "$2" "$3" || result=$?
+  case "$result" in
+    0) ;;
+    10) echo "Added $2 to $1" ;;
+    3) warn_policy "$1 has an unexpected form, add it yourself: \"$2\": $3" ;;
+    *) warn_policy "Could not write $1"; POLICY_FAILED=1 ;;
+  esac
+}
+# (their settings: ~/Library/Application Support/<name> on macOS, ~/.config/<name> on Linux)
+editor_config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+if [[ "$(uname)" == Darwin ]]; then
+  editor_config_home="$HOME/Library/Application Support"
+fi
+while IFS='|' read -r editor_app editor_command editor_dir editor_key; do
+  if [[ -d "/Applications/$editor_app.app" || -d "$editor_config_home/$editor_dir" ]] || command -v "$editor_command" >/dev/null 2>&1; then
+    ensure_editor_setting "$editor_config_home/$editor_dir/User/settings.json" "$editor_key" 168
+  fi
+done <<'EDITORS'
+Visual Studio Code|code|Code|extensions.autoUpdateDelay
+Visual Studio Code - Insiders|code-insiders|Code - Insiders|extensions.autoUpdateDelay
+VSCodium|codium|VSCodium|extensions.autoUpdateDelay
+Cursor|cursor|Cursor|extensions.installCooldownHours
+EDITORS
+
 # (return: also works when the script is sourced)
 return "$POLICY_FAILED" 2>/dev/null || exit "$POLICY_FAILED"
