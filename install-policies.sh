@@ -169,37 +169,39 @@ fi
 # Editors: automatic updates of extensions wait 7 days too (Pareto Security: "Editor extensions delay new
 # releases", at least 48 hours). Only for the editors that are there. Their settings.json may have comments,
 # so the setting is added as text at the start of the object and nothing else in the file changes.
+# (grep and awk only: nothing here needs more than a base system has)
 # Usage: ensure_editor_setting <settings.json> <key> <hours>
 ensure_editor_setting() {
-  local result=0
+  local key_pattern="\"${2//./\\.}\"[[:space:]]*:" tmp
   if [[ ! -e "$1" ]]; then
     create_policy "$1" "{
     \"$2\": $3
 }" || true
     return
   fi
-  perl -e '
-    my ($file, $key, $value) = @ARGV;
-    open(my $in, "<", $file) or exit 2;
-    my $text = do { local $/; <$in> };
-    close($in);
-    # Set already (not in a // comment), or automatic updates are off altogether
-    exit 0 if $text =~ /^(?!\s*\/\/).*"\Q$key\E"\s*:/m;
-    exit 0 if $text =~ /^(?!\s*\/\/).*"extensions\.autoUpdate"\s*:\s*false/m;
-    my $line = "    \"$key\": $value";
-    if ($text =~ /^\s*(\{\s*\})?\s*$/) { $text = "{\n$line\n}\n" }
-    elsif ($text !~ s/^(\s*)\{/$1\{\n$line,/m) { exit 3 }
-    open(my $out, ">", $file) or exit 2;
-    print $out $text;
-    close($out) or exit 2;
-    exit 10;
-  ' "$1" "$2" "$3" || result=$?
-  case "$result" in
-    0) ;;
-    10) echo "Added $2 to $1" ;;
-    3) warn_policy "$1 has an unexpected form, add it yourself: \"$2\": $3" ;;
-    *) warn_policy "Could not write $1"; POLICY_FAILED=1 ;;
-  esac
+  # Set already (not in a // comment), or automatic updates are off altogether
+  if grep -Ev '^[[:space:]]*//' "$1" | grep -Eq "$key_pattern|\"extensions\\.autoUpdate\"[[:space:]]*:[[:space:]]*false"; then
+    return
+  fi
+  tmp=$(mktemp)
+  if [[ "$(tr -d '[:space:]' < "$1")" == "" || "$(tr -d '[:space:]' < "$1")" == "{}" ]]; then
+    printf '{\n    "%s": %s\n}\n' "$2" "$3" > "$tmp"
+  elif ! awk -v key="$2" -v value="$3" '
+      !done && /^[[:space:]]*\{/ { sub(/\{/, "{\n    \"" key "\": " value ","); done = 1 }
+      { print }
+      END { exit done ? 0 : 3 }' "$1" > "$tmp"; then
+    rm -f "$tmp"
+    warn_policy "$1 has an unexpected form, add it yourself: \"$2\": $3"
+    return
+  fi
+  # (written into the file itself: a link to your own dotfiles stays a link)
+  if cat "$tmp" > "$1"; then
+    echo "Added $2 to $1"
+  else
+    warn_policy "Could not write $1"
+    POLICY_FAILED=1
+  fi
+  rm -f "$tmp"
 }
 # (their settings: ~/Library/Application Support/<name> on macOS, ~/.config/<name> on Linux)
 editor_config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
