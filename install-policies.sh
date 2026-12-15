@@ -179,8 +179,13 @@ ensure_editor_setting() {
 }" || true
     return
   fi
-  # Set already (not in a // comment), or automatic updates are off altogether
-  if grep -Ev '^[[:space:]]*//' "$1" | grep -Eq "$key_pattern|\"extensions\\.autoUpdate\"[[:space:]]*:[[:space:]]*false"; then
+  # Set already, or automatic updates are off altogether. Not what is in a // comment (also one behind a setting).
+  if sed -E 's#(^|[[:space:]])//.*$##' "$1" | grep -Eq "$key_pattern|\"extensions\\.autoUpdate\"[[:space:]]*:[[:space:]]*false"; then
+    return
+  fi
+  # Block comments are too much for a text edit (a "{" or the key may be inside one): left alone
+  if grep -q '/\*' "$1"; then
+    warn_policy "$1 has /* */ comments, add it yourself if it is missing: \"$2\": $3"
     return
   fi
   tmp=$(mktemp)
@@ -194,14 +199,19 @@ ensure_editor_setting() {
     warn_policy "$1 has an unexpected form, add it yourself: \"$2\": $3"
     return
   fi
-  # (written into the file itself: a link to your own dotfiles stays a link)
-  if cat "$tmp" > "$1"; then
+  # (written into the file itself: a link to your own dotfiles stays a link. With a copy of the old
+  # content, which is put back if the write stops halfway.)
+  if ! cp "$1" "$tmp.orig"; then
+    warn_policy "Could not write $1"
+    POLICY_FAILED=1
+  elif cat "$tmp" > "$1"; then
     echo "Added $2 to $1"
   else
+    cat "$tmp.orig" > "$1" || true
     warn_policy "Could not write $1"
     POLICY_FAILED=1
   fi
-  rm -f "$tmp"
+  rm -f "$tmp" "$tmp.orig"
 }
 # (their settings: ~/Library/Application Support/<name> on macOS, ~/.config/<name> on Linux)
 editor_config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
